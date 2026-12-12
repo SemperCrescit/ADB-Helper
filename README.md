@@ -30,7 +30,7 @@
 | Root | KernelSU / KernelSU Next / SukiSU / APatch 等提供 `ksu.exec` 的管理器 |
 | Magisk | 可以安装，脚本可用，但**没有 WebUI**（Magisk 不提供 WebUI），只能在终端执行脚本 |
 | resetprop | 需要（KernelSU、APatch、Magisk 均自带） |
-| Android | 未限定版本，Android 9 ~ 15 常见环境可用 |
+| Android | 未限定版本，理论 Android 8+ 均可用（未逐一验证） |
 
 ## 安装
 
@@ -148,6 +148,9 @@ A：那是「开机自启」还开着。把开关关掉即可，或点「关闭 
 
 **Q：影响 MTP / 文件传输吗？**
 A：持久模式会写 `persist.sys.usb.config=adb`，插线默认走 ADB；需要时在系统里切回文件传输。
+
+**Q：某些 ROM 上不生效？**
+A：部分厂商 ROM 会覆盖 adbd 的端口设置，或限制 `5555` 监听，这种情况模块无法绕过，可到 Issues 反馈机型。
 
 ## 安全提示（重要）
 
