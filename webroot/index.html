@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ADB 控制</title>
+<style>
+  :root{
+    --bg:#0f1115; --card:#181b22; --line:#262b36;
+    --txt:#e6e9ef; --dim:#8b93a7;
+    --on:#3ecf8e; --off:#e05656; --warn:#e0a13e;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f4f6fa; --card:#fff; --line:#e2e6ee; --txt:#1a1d24; --dim:#6b7280; }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;padding:16px;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,"HarmonyOS Sans SC","PingFang SC","Noto Sans CJK SC",sans-serif;
+    font-size:15px;line-height:1.6;padding-bottom:calc(16px + env(safe-area-inset-bottom));
+  }
+  .title{font-size:13px;color:var(--dim);letter-spacing:.08em;margin:0 0 12px 4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+  .state-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .state-label{font-size:13px;color:var(--dim)}
+  .state-value{font-size:20px;font-weight:600;display:flex;align-items:center;gap:8px;margin-top:2px}
+  .state-sub{font-size:12px;color:var(--dim);margin-top:4px}
+  .dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--dim)}
+  .dot.on{background:var(--on);box-shadow:0 0 10px var(--on)}
+  .dot.off{background:var(--off)}
+  .dot.mid{background:var(--warn)}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  button{
+    border:1px solid var(--line);background:transparent;color:var(--txt);
+    border-radius:12px;padding:14px 10px;font-size:15px;font-weight:600;
+    font-family:inherit;cursor:pointer;transition:.15s;
+  }
+  button:active{transform:scale(.97)}
+  button:disabled{opacity:.4}
+  .primary{background:var(--on);border-color:var(--on);color:#06210f}
+  .danger{background:var(--off);border-color:var(--off);color:#fff}
+  .ghost{padding:8px 14px;font-size:13px;font-weight:500}
+  .kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;font-size:13px;border-bottom:1px solid var(--line)}
+  .kv:last-child{border-bottom:0}
+  .kv span:first-child{color:var(--dim);flex:none}
+  .kv span:last-child{font-family:ui-monospace,Menlo,monospace;word-break:break-all;text-align:right}
+  #log{
+    font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--dim);
+    white-space:pre-wrap;word-break:break-all;max-height:220px;overflow:auto;
+    background:var(--bg);border-radius:10px;padding:10px
+  }
+  .hint{font-size:12px;color:var(--dim);margin:10px 2px 0;line-height:1.55}
+  .warn{
+    display:none;font-size:12px;color:var(--warn);margin:10px 2px 0;line-height:1.55;
+    border-left:3px solid var(--warn);padding-left:8px
+  }
+  .warn.show{display:block}
+  .switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .sw{
+    position:relative;width:50px;height:30px;border-radius:15px;flex:none;
+    background:var(--line);transition:.2s;border:0;padding:0;cursor:pointer;
+  }
+  .sw::after{
+    content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;
+    border-radius:50%;background:#fff;transition:.2s;
+  }
+  .sw.on{background:var(--on)}
+  .sw.on::after{transform:translateX(20px)}
+</style>
+</head>
+<body>
+
+<p class="title">ADB 控制</p>
+
+<div class="card">
+  <div class="state-row">
+    <div>
+      <div class="state-label">当前状态</div>
+      <div class="state-value"><span class="dot" id="dot"></span><span id="stateText">读取中…</span></div>
+      <div class="state-sub" id="stateSub">–</div>
+    </div>
+    <button class="ghost" id="refresh">刷新</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="btns">
+    <button class="primary" id="btnOn">开启 ADB</button>
+    <button class="danger" id="btnOff">关闭 ADB</button>
+  </div>
+  <p class="hint" id="onHint">开机自启开启时，开启后重启仍会保持；关闭时只影响本次开机。</p>
+</div>
+
+<div class="card">
+  <div class="switch-row">
+    <div>
+      <div class="state-label">开机自启</div>
+      <div id="bootText" style="font-size:15px;font-weight:600;margin-top:2px">–</div>
+    </div>
+    <button class="sw" id="swBoot"></button>
+  </div>
+  <p class="hint" id="bootHint">–</p>
+</div>
+
+<div class="card">
+  <div class="kv"><span>persist.adb.tcp.port</span><span id="p1">–</span></div>
+  <div class="kv"><span>service.adb.tcp.port</span><span id="p2">–</span></div>
+  <div class="kv"><span>persist.sys.usb.config</span><span id="p3">–</span></div>
+  <div class="kv"><span>ro.adb.secure</span><span id="p4">–</span></div>
+  <div class="kv"><span>5555 监听</span><span id="p5">–</span></div>
+  <div class="kv"><span>重启后</span><span id="pKeep">–</span></div>
+</div>
+
+<p class="warn" id="legacyWarn">检测到持久化的 5555（旧版本遗留）。重启后会自动清理；也可以点「关闭 ADB」立即清理。</p>
+
+<div class="card">
+  <div class="state-label" style="margin-bottom:8px">执行输出</div>
+  <div id="log">就绪</div>
+</div>
+
+<script>
+/*
+ * KernelSU WebUI exec 兼容层
+ * 官方 js 库: ksu.exec(cmd, JSON.stringify(opts), callbackNameString)
+ * 部分构建注入不同实现，这里多路探测：
+ *   A) 名字字符串 + window 回调（官方）
+ *   B) 直接传函数 / 返回 Promise / 同步返回对象
+ */
+var cbSeq = 0;
+var DIAG = [];
+
+function getKsu(){
+  if (typeof ksu !== 'undefined' && ksu && typeof ksu.exec === 'function') return {api: ksu, where: 'ksu'};
+  if (typeof window.ksu !== 'undefined' && window.ksu && typeof window.ksu.exec === 'function') return {api: window.ksu, where: 'window.ksu'};
+  return null;
+}
+
+function diag(s){ DIAG.push(s); }
+
+function probe(){
+  var k = getKsu();
+  if (!k) { diag('未找到 ksu 接口'); return; }
+  var names = [];
+  try { for (var key in k.api) names.push(key); } catch(e) {}
+  diag('ksu 位置: ' + k.where);
+  diag('ksu 方法: ' + (names.length ? names.join(',') : '(不可枚举)'));
+  diag('exec 参数个数: ' + k.api.exec.length);
+  diag('exec 源码: ' + String(k.api.exec).slice(0, 200));
+}
+
+function execByCallbackName(cmd, options, timeoutMs){
+  return new Promise(function(resolve, reject){
+    var k = getKsu();
+    if (!k) { reject(new Error('KernelSU 接口不可用，请在 KernelSU 应用内打开')); return; }
+
+    var name = '__eta_cb_' + Date.now() + '_' + (cbSeq++);
+    var done = false;
+
+    window[name] = function(){
+      if (done) return;
+      done = true;
+      var a = [].slice.call(arguments);
+      var errno = (typeof a[0] === 'number') ? a[0] : 0;
+      var out = (typeof a[1] === 'string') ? a[1] : '';
+      try { delete window[name]; } catch(e){}
+      resolve({ errno: errno, stdout: out, stderr: String(a[2] || ''), via: 'name-cb' });
+    };
+
+    try {
+      k.api.exec(cmd, JSON.stringify(options || {}), name);
+    } catch(e) {
+      done = true;
+      try { delete window[name]; } catch(e2){}
+      reject(e);
+      return;
+    }
+
+    setTimeout(function(){
+      if (done) return;
+      done = true;
+      try { delete window[name]; } catch(e){}
+      resolve({ errno: -1, stdout: '', stderr: 'name-cb 超时', timeout: true, via: 'name-cb' });
+    }, timeoutMs || 8000);
+  });
+}
+
+function execByFunc(cmd, options, timeoutMs){
+  return new Promise(function(resolve, reject){
+    var k = getKsu();
+    if (!k) { reject(new Error('KernelSU 接口不可用')); return; }
+
+    var done = false;
+    var cb = function(){
+      if (done) return;
+      done = true;
+      var a = [].slice.call(arguments);
+      var errno = (typeof a[0] === 'number') ? a[0] : 0;
+      var out = (typeof a[1] === 'string') ? a[1] : '';
+      resolve({ errno: errno, stdout: out, stderr: String(a[2] || ''), via: 'func-cb' });
+    };
+
+    var ret;
+    try { ret = k.api.exec(cmd, JSON.stringify(options || {}), cb); }
+    catch(e) { reject(e); return; }
+
+    if (ret && typeof ret.then === 'function') {
+      ret.then(function(v){
+        if (done) return;
+        done = true;
+        if (v && typeof v === 'object') {
+          resolve({ errno: v.errno || 0, stdout: String(v.stdout || ''), stderr: String(v.stderr || ''), via: 'promise' });
+        } else {
+          resolve({ errno: 0, stdout: String(v || ''), stderr: '', via: 'promise-str' });
+        }
+      }).catch(function(e){ if(!done){ done = true; reject(e); } });
+      return;
+    }
+
+    if (ret && typeof ret === 'object' && (ret.stdout !== undefined || ret.errno !== undefined)) {
+      done = true;
+      resolve({ errno: ret.errno || 0, stdout: String(ret.stdout || ''), stderr: String(ret.stderr || ''), via: 'sync-obj' });
+      return;
+    }
+
+    setTimeout(function(){
+      if (done) return;
+      done = true;
+      resolve({ errno: -1, stdout: '', stderr: 'func-cb 超时', timeout: true, via: 'func-cb' });
+    }, timeoutMs || 8000);
+  });
+}
+
+/* 只读命令：主通道超时可换通道重试（无副作用） */
+function exec(cmd, options){
+  return execByCallbackName(cmd, options, 4000).then(function(r){
+    if (!r.timeout) { diag('exec 成功 via=' + r.via); return r; }
+    diag('策略A 超时，尝试策略B');
+    return execByFunc(cmd, options, 6000).then(function(r2){
+      if (!r2.timeout) { diag('exec 成功 via=' + r2.via); return r2; }
+      diag('策略B 也超时');
+      return r2;
+    });
+  });
+}
+
+/* 有副作用的命令：只走一次，超时不算失败（命令可能已经在跑） */
+function execOnce(cmd, options){
+  return execByCallbackName(cmd, options, 15000);
+}
+
+var $ = function(id){ return document.getElementById(id); };
+function log(s){ var el = $('log'); el.textContent = s; el.scrollTop = el.scrollHeight; }
+function setState(text, cls, sub){
+  $('stateText').textContent = text;
+  $('dot').className = 'dot ' + (cls || '');
+  if (sub !== undefined) $('stateSub').textContent = sub;
+}
+
+var M = '/data/adb/modules/adb_autoboot_ksu';
+
+function refresh(){
+  DIAG = [];
+  probe();
+
+  /* P5=开机自启 P6=5555监听 P7=模块启用 P9=临时会话 */
+  var cmd =
+    'echo P1=$(getprop persist.adb.tcp.port);' +
+    'echo P2=$(getprop service.adb.tcp.port);' +
+    'echo P3=$(getprop persist.sys.usb.config);' +
+    'echo P4=$(getprop ro.adb.secure);' +
+    'if [ -f ' + M + '/autostart.off ]; then echo P5=off; else echo P5=on; fi;' +
+    'if [ -f ' + M + '/temp.prop ]; then echo P9=temp; else echo P9=none; fi;' +
+    'if [ -f ' + M + '/disable ]; then echo P7=module_disabled; else echo P7=module_enabled; fi;' +
+    'if grep -q ":15B3" /proc/net/tcp /proc/net/tcp6 2>/dev/null; then echo P6=listening; else echo P6=nolisten; fi';
+
+  return exec(cmd).then(function(r){
+    if (r.timeout) {
+      setState('接口超时', 'mid', '请重新打开 WebUI 或点刷新');
+      log('[诊断]\n' + DIAG.join('\n') + '\n\n两种策略均未收到回调。\n' + (r.stderr || ''));
+      return;
+    }
+    var out = r.stdout || '';
+    function g(k){
+      var m = out.match(new RegExp(k + '=([^\\n]*)'));
+      return m ? m[1].trim() : '';
+    }
+    var p1 = g('P1'), p2 = g('P2'), p3 = g('P3'), p4 = g('P4');
+    var p5 = g('P5'), p6 = g('P6'), p7 = g('P7'), p9 = g('P9');
+
+    var autoOn = (p5 !== 'off');
+    var listening = (p6 === 'listening');
+    var portRuntime = (p2 === '5555');
+    var portPersist = (p1 === '5555');
+    var adbOn = listening || portRuntime;
+    var keepAfterReboot = adbOn && autoOn && portPersist;
+
+    $('p1').textContent = p1 || '(空)';
+    $('p2').textContent = p2 || '(空)';
+    $('p3').textContent = p3 || '(空)';
+    $('p4').textContent = p4 || '(空)';
+    $('p5').textContent = listening ? '监听中' : '无监听';
+    $('pKeep').textContent = keepAfterReboot ? '保持开启' : '自动关闭';
+
+    $('bootText').textContent = autoOn ? '已开启' : '已关闭';
+    $('swBoot').className = 'sw' + (autoOn ? ' on' : '');
+    $('bootHint').textContent = autoOn
+      ? '重启手机后会自动开启 ADB。'
+      : '开启 ADB 只在本次开机有效，重启后自动关闭。';
+
+    $('onHint').textContent = autoOn
+      ? '开机自启已开启：开启后重启仍会保持。'
+      : '开机自启已关闭：开启只影响本次开机，重启自动关闭。';
+
+    if (adbOn) {
+      setState(keepAfterReboot ? 'ADB 已开启' : 'ADB 已开启 · 仅本次开机',
+               keepAfterReboot ? 'on' : 'mid',
+               keepAfterReboot ? '重启后仍会保持开启' : '重启后自动关闭');
+    } else {
+      setState('ADB 已关闭', 'off', '重启后不会自动开启');
+    }
+
+    var legacy = (!autoOn && portPersist);
+    $('legacyWarn').className = 'warn' + (legacy ? ' show' : '');
+
+    var extra = '';
+    if (p7 === 'module_disabled') extra = '\n\n⚠ 模块处于 KernelSU 停用状态（disable 文件存在），开机脚本不会执行。';
+    if (p9 === 'temp') extra += '\n\n本次为临时会话（temp.prop 存在），关闭时会完整还原。';
+
+    log('[诊断]\n' + DIAG.join('\n') + '\n\n[通道] ' + r.via + '  errno=' + r.errno + '\n' + out + extra);
+  }).catch(function(e){
+    setState('读取失败', 'mid', '')
+    log('[诊断]\n' + DIAG.join('\n') + '\n\n[错误] ' + (e && e.message ? e.message : e));
+  });
+}
+
+var busy = false;
+
+function lock(on){
+  $('btnOn').disabled = on;
+  $('btnOff').disabled = on;
+  $('swBoot').disabled = on;
+}
+
+function run(cmd, tip){
+  if (busy) return;
+  busy = true;
+  lock(true);
+  log(tip);
+  DIAG = [];
+  execOnce(cmd).then(function(r){
+    if (r.timeout) {
+      log('[超时] 界面没等到返回，命令可能已在后台执行完。\n为避免重复执行，这里不重试，直接刷新状态。');
+      return;
+    }
+    log('[通道] ' + r.via + '  errno=' + r.errno + '\n' + (r.stdout || '(无输出)') + (r.stderr ? '\n' + r.stderr : ''));
+  }).catch(function(e){
+    log('失败：' + (e && e.message ? e.message : e));
+  }).then(function(){
+    return new Promise(function(res){ setTimeout(res, 600); });
+  }).then(function(){
+    return refresh();
+  }).then(function(){
+    busy = false;
+    lock(false);
+  }, function(){
+    busy = false;
+    lock(false);
+  });
+}
+
+$('btnOn').addEventListener('click', function(){
+  run('sh ' + M + '/action_on.sh 2>&1', '正在开启…');
+});
+$('btnOff').addEventListener('click', function(){
+  run('sh ' + M + '/action_off.sh 2>&1', '正在关闭…');
+});
+$('swBoot').addEventListener('click', function(){
+  run('sh ' + M + '/action_toggle_module.sh 2>&1', '正在切换开机自启…');
+});
+$('refresh').addEventListener('click', function(){ if (!busy) refresh(); });
+
+/* 页面停留时每 15 秒同步一次状态，方便在电脑上看 */
+setInterval(function(){
+  if (busy) return;
+  if (document.hidden) return;
+  refresh();
+}, 15000);
+
+var tries = 0;
+(function boot(){
+  if (getKsu() || tries >= 30) { refresh(); return; }
+  tries++;
+  setTimeout(boot, 100);
+})();
+</script>
+</body>
+</html>
