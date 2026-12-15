@@ -5,6 +5,8 @@
 [ -n "$MODDIR" ] || MODDIR=${0%/*}
 
 PROP_FILE="$MODDIR/module.prop"
+PROP_BASE="$MODDIR/prop.base"       # 安装时生成的字段模板（不含 description），
+                                    # 描述更新永远以它兜底，防止 module.prop 被写坏
 BACKUP="$MODDIR/orig.prop"          # 安装时备份的原始设置
 TEMPB="$MODDIR/temp.prop"           # 「仅本次开机」开启前记录的现场
 AUTOSTART_FLAG="$MODDIR/autostart.off"
@@ -19,6 +21,22 @@ _prop_get() {
 }
 get_orig() { _prop_get "$BACKUP" "$1"; }
 get_temp() { _prop_get "$TEMPB" "$1"; }
+
+# module.prop 里的 versionCode；module.prop 被写坏时回退到模板
+prop_version_code() {
+  _vc=$(grep '^versionCode=' "$PROP_FILE" 2>/dev/null | head -n1 | cut -d= -f2-)
+  [ -n "$_vc" ] || _vc=$(grep '^versionCode=' "$PROP_BASE" 2>/dev/null | head -n1 | cut -d= -f2-)
+  printf '%s' "$_vc"
+}
+
+# 判断某个 PID 是否确实是本模块的 status_updater.sh。
+# 锁文件里记的 PID 会跨重启保留，而重启后 PID 会被系统重新分配，
+# 只靠 kill -0 判断会把无关进程误当成旧进程（进而误杀）。
+is_status_updater() {
+  [ -n "$1" ] || return 1
+  [ -r "/proc/$1/cmdline" ] || return 1
+  tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null | grep -q 'status_updater\.sh'
+}
 
 # ---------- 开关判断 ----------
 autostart_enabled() { [ ! -f "$AUTOSTART_FLAG" ]; }

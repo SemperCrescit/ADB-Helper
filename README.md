@@ -1,6 +1,6 @@
 # ADB助手
 
-![version](https://img.shields.io/badge/version-v4.2-3ecf8e)
+![version](https://img.shields.io/badge/version-v4.2.1-3ecf8e)
 ![platform](https://img.shields.io/badge/platform-KernelSU%20%7C%20Magisk-3b82f6)
 ![license](https://img.shields.io/badge/license-MIT-9ca3af)
 
@@ -80,7 +80,7 @@
 
 | 脚本 | 时机 | 作用 |
 | --- | --- | --- |
-| `customize.sh` | 安装时 | 备份原始属性、净化旧版本残留、设置权限、初始化描述 |
+| `customize.sh` | 安装时 | 备份原始属性、净化旧版本残留、设置权限、生成 `prop.base` 字段模板、初始化描述 |
 | `post-fs-data.sh` | 开机早期 | 自启开：关闭授权校验；自启关：清理持久化残留，保证不会自启 |
 | `service.sh` | 开机服务阶段 | 自启开：等 `boot_completed` 后设端口、清空 `adb_keys`、重启 adbd |
 | `action_on.sh` | 点开启 | 按自启状态走「持久」或「临时」路径 |
@@ -98,6 +98,7 @@
 ```
 .
 ├── module.prop              # 模块信息（含动态状态）
+├── prop.base                # 安装时生成的字段模板（不随 zip 分发）
 ├── customize.sh             # 安装脚本
 ├── post-fs-data.sh          # 开机早期
 ├── service.sh               # 开机服务
@@ -114,11 +115,15 @@
 └── images/                  # 说明配图
 ```
 
+`prop.base` 是 `customize.sh` 在安装时从 `module.prop` 剥掉 `description` 后生成的模板。
+刷新描述时以它为准重建整份 `module.prop`，再原子替换，所以并发调用不会把
+名字 / 版本 / 作者写丢（见更新日志 v4.2.1）。
+
 ## 构建
 
 ```bash
 sh build.sh
-# 产物：dist/ADB-Helper-v4.2.zip
+# 产物：dist/ADB-Helper-v4.2.1.zip
 ```
 
 打 tag（如 `v4.2`）推送到 GitHub 后，Actions 会自动构建并发布 Release。
@@ -161,6 +166,7 @@ A：部分厂商 ROM 会覆盖 adbd 的端口设置，或限制 `5555` 监听，
 
 ## 更新日志
 
+- **v4.2.1**：修复重启几次后模块名字 / 介绍 / 版本 / 作者变成 `unknown`。原因是开机时多个脚本（`post-fs-data.sh`、`service.sh`、常驻巡检、Action）会同时改写 `module.prop`，共用同一个临时文件时会把配置截断成 0 字节，而空文件又让脚本永远走失败分支、无法自愈。现在描述更新改为从模板 `prop.base` 重建整份文件、写唯一临时文件、校验字段齐全后原子替换，即使被写坏也会自动恢复；同时锁文件里的 PID 先用 `/proc/<pid>/cmdline` 校验归属，避免重启后 PID 复用误杀无关进程
 - **v4.2**：修复覆盖安装后模块描述状态不同步（锁文件带版本号，升级自动换进程）；描述精简、状态置顶；版本与作者信息补齐
 - **v4.1**：修复「关闭开机自启后，重启 ADB 仍自动开启」；新增临时开启模式与重启清理；新增旧版本残留自动修补
 - **v4.0**：WebUI 控制版，支持开关 ADB、切换开机自启、状态写回描述

@@ -6,14 +6,14 @@ MODDIR=${0%/*}
 . "$MODDIR/lib.sh"
 
 LOCK=/data/local/tmp/adb_autoboot_ksu_status.lock
-VER=$(grep '^versionCode=' "$PROP_FILE" 2>/dev/null | head -n1 | cut -d= -f2)
+VER=$(prop_version_code)
 
 if [ -f "$LOCK" ]; then
   OLD=$(cat "$LOCK" 2>/dev/null)
   set -- $OLD
   OPID=$1
   OVER=$2
-  if [ -n "$OPID" ] && kill -0 "$OPID" 2>/dev/null && [ "$OVER" = "$VER" ]; then
+  if [ "$OPID" != "$$" ] && is_status_updater "$OPID" && [ "$OVER" = "$VER" ]; then
     exit 0
   fi
 fi

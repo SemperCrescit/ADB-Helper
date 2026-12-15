@@ -48,6 +48,19 @@ set_perm_recursive "$MODPATH/webroot" 0 0 0755 0644
 rm -f "$MODPATH/disable"
 rm -f "$MODPATH/autostart.off"
 rm -f "$MODPATH/temp.prop"
+rm -f "$MODPATH"/module.prop.tmp.*
+
+# 用安装包里的 module.prop 生成字段模板 prop.base。
+# 之后每次刷新描述都从它重建整份 /data/adb/modules/$MODID/module.prop，
+# 即使 module.prop 被并发写坏（名字/版本/作者变 unknown）也能自动恢复。
+grep -v '^description=' "$MODPATH/module.prop" 2>/dev/null \
+  | grep -v '^[[:space:]]*$' > "$MODPATH/prop.base"
+if [ -s "$MODPATH/prop.base" ]; then
+  set_perm "$MODPATH/prop.base" 0 0 0644
+else
+  rm -f "$MODPATH/prop.base"
+  ui_print "- 警告: 未能生成 prop.base，描述更新将缺少兜底模板"
+fi
 
 # 结束旧版本的常驻状态进程：它不会随覆盖安装退出，会继续用旧逻辑写描述
 if [ -f /data/local/tmp/adb_autoboot_ksu_status.lock ]; then
