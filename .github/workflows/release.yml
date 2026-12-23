@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
     steps:
       - name: 检出代码
@@ -18,9 +18,19 @@ jobs:
       - name: 构建模块 zip
         run: sh build.sh
 
-      - name: 发布 Release
-        uses: softprops/action-gh-release@v2
+      - name: 发布 KernelSU Modules Release
+        uses: KernelSU-Modules/tools/actions/module-release@e0ac1a6193e698beac3c2fc47dec88d180efca8a
+        id: release
         with:
-          name: ADB助手 ${{ github.ref_name }}
-          files: dist/*.zip
-          generate_release_notes: true
+          zip: dist/ADB-Helper-${{ github.ref_name }}.zip
+          generate-release-notes: true
+
+      - name: 输出发布信息
+        env:
+          ASSET_NAME: ${{ steps.release.outputs.asset-name }}
+          SHA256: ${{ steps.release.outputs.sha256 }}
+          RELEASE_URL: ${{ steps.release.outputs.release-url }}
+        run: |
+          echo "Published ${ASSET_NAME}"
+          echo "sha256 ${SHA256}"
+          echo "${RELEASE_URL}"

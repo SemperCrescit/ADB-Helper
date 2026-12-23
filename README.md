@@ -1,6 +1,6 @@
 # ADB助手
 
-![version](https://img.shields.io/badge/version-v4.2.1-3ecf8e)
+![version](https://img.shields.io/badge/version-v4.2.2-3ecf8e)
 ![platform](https://img.shields.io/badge/platform-KernelSU%20%7C%20Magisk-3b82f6)
 ![license](https://img.shields.io/badge/license-MIT-9ca3af)
 

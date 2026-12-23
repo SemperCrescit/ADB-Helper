@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/KernelSU-Modules/tools/main/schemas/module.schema.json
+schemaVersion: 1
+id: adb_autoboot_ksu
+name: ADB助手
+summary: 开机自动开启 ADB over TCP 5555，免授权连接，内置 WebUI 随时开关，不改开发者选项。
+description: README.md
+license: MIT
+homepage: https://github.com/SemperCrescit/ADB-Helper
+support: https://github.com/SemperCrescit/ADB-Helper/issues
+tags: [adb, root, webui]
+icon: images/module-card.jpg
+metamodule: false
+
+compatibility:
+  androidMinApi: 26
+
+release:
+  assetPattern: "adb_autoboot_ksu-*.zip"

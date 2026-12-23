@@ -1,6 +1,7 @@
 id=adb_autoboot_ksu
 name=ADB助手
-version=v4.2.1
-versionCode=20
+version=v4.2.2
+versionCode=21
 author=酷安网友
 description=状态：读取中…\n开机自动开 ADB（TCP 5555，免授权），不改开发者选项；WebUI 可开关 ADB 与开机自启。
+updateJson=https://modules.kernelsu.org/api/v1/modules/adb_autoboot_ksu/update.json
